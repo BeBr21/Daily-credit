@@ -154,10 +154,11 @@ const TASKS=()=>[
   ["Während","Glühwein-Nachschub rechtzeitig nachfüllen"],["Während","Verkäufe im Tracker antippen"],["Während","Pausen absprechen"],
   ["Abschluss","Kasse zählen und mit Kassensoll vergleichen"],["Abschluss","Tassen zählen (Endbestand)"],["Abschluss","Restmenge Glühwein notieren"],
   ["Abschluss","Geräte reinigen, Stand sichern, Strom aus"]].map(([p,t])=>({p,t,who:"",done:false}));
-const empty=()=>({setup:false,open:[],vat:true,start:0,unit:"becher",size:0.2,mode:"tap",
+const empty=()=>({setup:false,open:[],vat:true,start:0,unit:"liter",size:0.2,mode:"tap",
   products:[],pfand:{amount:0,out:0,back:0},fixed:[],staff:[],tasks:TASKS()});
 let S=empty(),view="verkauf",ask=null,W=null,okSave=true,msg="";
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);S=Object.assign(empty(),x);S.pfand=Object.assign(empty().pfand,x.pfand||{})}}catch(e){}
+S.unit="liter";
 try{const h=location.hash.slice(1);if(["verkauf","kosten","team","aufgaben","auswertung"].includes(h))view=h}catch(e){}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const eur=v=>(Math.round(v*100)/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
@@ -172,8 +173,8 @@ const $=s=>document.querySelector(s);
 /* ---------- Fragen der Einrichtung ---------- */
 const Q=[
  {id:"products",lab:"Getränke & Preise",title:"Welche Getränke verkaufst du?",help:"Trag Name und Verkaufspreis pro Becher ein. Weitere Getränke kannst du jederzeit ergänzen."},
- {id:"unit",lab:"Bechergröße",title:"Wie groß ist ein Becher?",help:"Und kennst du deinen Einkaufspreis pro Becher oder pro Liter?"},
- {id:"cost",lab:"Einkaufspreise",title:"Was kostet dich der Einkauf?",help:"Wein bzw. Punsch, Gewürze und ggf. Schuss – so viel, wie du selbst bezahlst."},
+ {id:"unit",lab:"Bechergröße",title:"Wie groß ist ein Becher?",help:"Damit rechnet der Tracker deinen Einkaufspreis pro Liter auf den Becher um."},
+ {id:"cost",lab:"Einkaufspreise",title:"Was kostet dich der Einkauf?",help:"Preis pro Liter fertigem Getränk: Wein bzw. Punsch, Gewürze und ggf. Schuss. Der Tracker rechnet ihn auf den Becher um."},
  {id:"fixed",lab:"Fixkosten",title:"Welche festen Kosten hast du pro Tag?",help:"Zum Beispiel Standmiete oder Strom. Hast du keine, tippe einfach auf Weiter."},
  {id:"staff",lab:"Team",title:"Wer arbeitet am Stand?",help:"Mit Stunden und Stundenlohn, damit die Personalkosten stimmen. Arbeitest du ohne Lohn, trag 0 ein."},
  {id:"pfand",lab:"Pfand",title:"Wie viel Pfand nimmst du pro Tasse?",help:"Pfand ist kein Umsatz, landet aber in der Kasse – wichtig für den Kassensturz."},
@@ -211,8 +212,7 @@ function wList(id){const c=LF[id];let h=`<div class="wl">`;
 function wStep(q){const id=q.id;
   let h=`<div class="wq">${W.single?"Angabe nachtragen":"Frage "+(W.i+1)+" von "+Q.length}</div><h2 id="wt" tabindex="-1">${q.title}</h2><p class="note">${q.help}</p>`;
   if(LF[id])h+=wList(id);
-  else if(id==="unit"){const L=S.unit==="liter";h+=`<label class="l" for="wsize">Bechergröße in Litern</label><input id="wsize" inputmode="decimal" value="${fmt(S.size)}" placeholder="0,2">
-    <label class="l" style="margin-top:16px">Meinen Einkaufspreis kenne ich pro</label><div class="seg" role="group" aria-label="Einheit"><button data-wu="becher" aria-pressed="${!L}">Becher</button><button data-wu="liter" aria-pressed="${L}">Liter</button></div>`}
+  else if(id==="unit"){const L=S.unit==="liter";h+=`<label class="l" for="wsize">Bechergröße in Litern</label><input id="wsize" inputmode="decimal" value="${fmt(S.size)}" placeholder="0,2">`}
   else if(id==="cost"){if(!S.products.length)h+=`<div class="card">Du hast noch keine Getränke eingetragen. Die Einkaufspreise kannst du nachtragen, sobald deine Getränke angelegt sind.</div>`;
     else{const L=S.unit==="liter";h+=S.products.map((p,j)=>`<div style="margin-bottom:12px"><label class="l" for="wc${j}">${esc(p.name)} – Einkauf € pro ${L?"Liter":"Becher"}</label><input id="wc${j}" data-ci="${j}" inputmode="decimal" value="${p.cost||known("cost")?fmt(L?p.cost/S.size:p.cost):""}" placeholder="${L?"3,50":"0,70"}"></div>`).join("")}}
   else if(id==="pfand")h+=`<label class="l" for="wnum">Pfand pro Tasse in €</label><input id="wnum" inputmode="decimal" value="${known(id)||S.pfand.amount?fmt(S.pfand.amount):""}" placeholder="3,00"><div class="choice"><button data-wc="0"><b>Ich nehme kein Pfand</b><span>z. B. bei Einwegbechern</span></button></div>`;
@@ -253,7 +253,7 @@ function commit(){const id=Q[W.i].id;
     if(id==="staff"){S.staff=rows.map(r=>{const o=S.staff[r._oi],nm=r.name.trim();if(o&&o.name!==nm)S.tasks.forEach(t=>{if(t.who===o.name)t.who=nm});return{name:nm,role:String(r.role||"").trim(),hours:num(r.hours),wage:num(r.wage)}})}
     return""}
   if(id==="unit"){const sz=num($("#wsize").value);if(!(sz>0)||sz>5)return"Bitte die Bechergröße in Litern eintragen, z. B. 0,2.";
-    const u=$("#wiz [data-wu][aria-pressed=true]").dataset.wu;if(sz!==S.size){const f=sz/S.size;S.products.forEach(p=>p.cost=p.cost*f)}S.size=sz;S.unit=u;return""}
+    if(sz!==S.size){const f=sz/S.size;S.products.forEach(p=>p.cost=p.cost*f)}S.size=sz;return""}
   if(id==="cost"){const ins=[...$("#wiz").querySelectorAll("[data-ci]")];for(const i of ins){if(isNaN(num(i.value)))return`Bei „${S.products[+i.dataset.ci].name}“ fehlt der Einkaufspreis.`}
     ins.forEach(i=>{const v=num(i.value);S.products[+i.dataset.ci].cost=S.unit==="liter"?v*S.size:v});return""}
   if(id==="pfand"||id==="start"){const v=num($("#wnum").value);if(isNaN(v))return"Bitte einen Betrag eintragen – oder „Später eintragen“ wählen.";if(id==="pfand")S.pfand.amount=v;else S.start=v;return""}
@@ -313,7 +313,7 @@ function vVerkauf(){
 
 function vKosten(){
   const c=calc(),L=S.unit==="liter";
-  let h=`<div class="card"><h2>Einkauf eingeben</h2><div class="ed p"><div><label class="l">Einkaufspreis pro</label><select data-unit><option value="becher" ${L?"":"selected"}>Becher</option><option value="liter" ${L?"selected":""}>Liter</option></select></div><div><label class="l">Bechergröße (Liter)</label><input inputmode="decimal" data-size value="${fmt(S.size)}"></div><span></span></div></div>`;
+  let h=`<div class="card"><h2>Bechergröße</h2><div class="ed f"><div><label class="l">Bechergröße (Liter)</label><input inputmode="decimal" data-size value="${fmt(S.size)}"></div><span></span></div><p class="note">Einkaufspreise gibst du pro Liter ein, der Tracker rechnet sie auf den Becher um.</p></div>`;
   h+=`<div class="card"><h2>Getränke: Preis und Einkauf pro ${L?"Liter":"Becher"}</h2>`;
   if(!S.products.length)h+=`<p class="note">Noch keine Getränke angelegt.</p>`;
   S.products.forEach((p,i)=>h+=`<div class="ed p"><div class="full"><label class="l">Getränk</label><input data-k="products.${i}.name" value="${esc(p.name)}"></div><div><label class="l">Preis €/Becher</label><input inputmode="decimal" data-k="products.${i}.price" value="${p.price.toFixed(2).replace(".",",")}"></div><div><label class="l">Einkauf €/${L?"Liter":"Becher"}</label><input inputmode="decimal" data-k="products.${i}.cost" value="${(L?r2(p.cost/S.size):r2(p.cost)).toFixed(2).replace(".",",")}"></div><button class="x" data-del="products.${i}" aria-label="Löschen">×</button></div>`);
