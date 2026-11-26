@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glühweinstand Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, quick, hands-on; used with cold fingers behind the counter
+   IDEA: the stand's chalk price board turned into a till counter
+   PICTURE: big tap tiles per drink, live takings on the wine-red board above
+   COLOUR and TYPE: mulled-wine red field, white cards, warm gold accent; Outfit throughout
+   LAYOUT: sticky board with three key figures, tabs, one column of cards */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f1ee,#140b0d);--card:light-dark(#fff,#221417);--ink:light-dark(#22100f,#f5e9e6);
+--mute:light-dark(#77615d,#b19a95);--line:light-dark(#eadfdb,#3a2529);--wine:#6d1a2a;--wine2:#56131f;
+--gold:#f2b134;--goldInk:#2a1a00;--good:light-dark(#1d7a4a,#5fcf94);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Outfit,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--wine);color:#fff;position:sticky;top:0;z-index:5;padding:14px 14px 0}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1{font-size:22px;font-weight:700;margin:0}
+.demo{font-size:12px;background:var(--gold);color:var(--goldInk);border-radius:999px;padding:2px 9px;font-weight:600;white-space:nowrap}
+.kpi{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1.22fr) minmax(0,.96fr);gap:6px;margin:12px 0}
+.kpi div{background:var(--wine2);border-radius:12px;padding:8px 9px;overflow:hidden}
+.kpi small{display:block;font-size:12px;opacity:.8}
+.kpi b{display:block;font-size:clamp(13.5px,4.2vw,22px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi .g b{color:var(--gold)}
+.navw{position:relative;margin:0 -14px}.navw::after{content:"";position:absolute;top:0;right:0;bottom:0;width:36px;background:linear-gradient(to right,rgba(109,26,42,0),var(--wine) 85%);pointer-events:none;transition:opacity .2s}.navw.end::after{opacity:0}
+nav{display:flex;overflow-x:auto;gap:2px;padding:0 30px 0 6px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;background:none;border:0;color:#fff;opacity:.72;font:600 15px Outfit,sans-serif;padding:11px 10px;border-bottom:3px solid transparent;min-height:44px;cursor:pointer}
+nav button[aria-selected=true]{opacity:1;border-color:var(--gold)}
+main{max-width:640px;margin:0 auto;padding:14px 12px 70px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{font-size:19px;margin:0 0 10px;font-weight:700}
+.note{font-size:14px;color:var(--mute);margin:4px 2px 10px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+.tile:active{transform:scale(.97)}
+.tile .nm{font-weight:600;font-size:16px;line-height:1.2;padding-right:38px;hyphens:auto;overflow-wrap:anywhere}
+.tile .pr{color:var(--mute);font-size:14px}
+.tile .ct{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--wine)}
+:root[data-theme=dark] .tile .ct{color:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tile .ct{color:var(--gold)}}
+.minus{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 20px Outfit;cursor:pointer}
+.flash{animation:fl .35s}@keyframes fl{0%{background:var(--gold)}100%{background:var(--card)}}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
+.seg button{min-height:44px;border:0;border-radius:10px;background:none;color:var(--ink);font:600 14px Outfit,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--wine);color:#fff}
+.pf{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.cnt{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:8px}
+.cnt span{font-size:14px;color:var(--mute)}.cnt b{font-size:22px;font-variant-numeric:tabular-nums}
+.cnt div{display:flex;gap:6px;align-items:center;justify-content:space-between}.cnt div b{flex:1 0 auto;text-align:center;white-space:nowrap}
+.sm{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 20px Outfit;cursor:pointer}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row:first-of-type{border-top:0}.row span:last-child{white-space:nowrap;text-align:right;flex:none}
+.row.tot{font-weight:700;font-size:18px;border-top:2px solid var(--ink)}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.ed{display:grid;gap:6px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.ed:first-of-type{border-top:0}
+.ed.p,.ed.s{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}
+.ed.f{grid-template-columns:minmax(0,1fr) 40px}
+.ed .full{grid-column:1/-1}
+label.l{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+input,select{width:100%;height:42px;padding:0 8px;font:16px Outfit,sans-serif;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.x{width:40px;height:42px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--mute);font-size:20px;cursor:pointer}
+.btn{min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Outfit,sans-serif;cursor:pointer}
+.btn.pri{background:var(--wine);color:#fff;border-color:var(--wine)}
+.btn.dan{color:var(--bad);border-color:var(--bad)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.task{display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px 8px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.task:first-of-type{border-top:0}
+.task input[type=checkbox]{width:24px;height:24px;margin:8px 0 0;accent-color:var(--wine)}
+.task textarea{width:100%;resize:none;overflow:hidden;font:15px/1.35 Outfit,sans-serif;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:40px;display:block}
+.task .tw{grid-column:2;display:flex;gap:6px}.task .tw input{flex:1}
+.task.done .tt{text-decoration:line-through;color:var(--mute)}
+.task input[data-who]{height:40px;font-size:15px;padding:0 8px}
+.task .tt{font-size:15px}.task .tt small{display:block;color:var(--mute);font-size:12.5px}
+
+h3{font-size:15px;color:var(--mute);margin:14px 0 4px;font-weight:600}
+.bars .b{margin:8px 0}.bars .b div{display:flex;justify-content:space-between;font-size:14px;gap:8px}.bars .b div span:last-child{flex:none;white-space:nowrap}
+.bars .b i{display:block;height:12px;border-radius:6px;background:var(--wine);margin-top:3px}
+:root[data-theme=dark] .bars .b i{background:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .bars .b i{background:var(--gold)}}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 10px}.prog i{display:block;height:100%;background:var(--good)}
+.pg{padding:10px 0;border-top:1px solid var(--line)}.pg:first-of-type{border-top:0}.pg b{display:block;margin-bottom:4px}
+.pg dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:4px 12px;margin:0}.pg dl div{display:flex;justify-content:space-between;gap:8px}
+.pg dt{color:var(--mute);font-size:14px}.pg dd{flex:none;margin:0;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:var(--mute);font-weight:600;text-align:right;padding:4px}th:first-child,td:first-child{text-align:left}
+td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child{white-space:normal}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}.tile:active{transform:none}}
+</style>
+<style>
+:root{--sel:light-dark(#6d1a2a,#f2b134)}
+:root[data-theme=light]{--sel:#6d1a2a}:root[data-theme=dark]{--sel:#f2b134}
+.wiz{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:flex;flex-direction:column}
+.wiz[hidden]{display:none}
+.whead{background:var(--wine);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:1}
+.whead .in,.wbody,.wfoot .in{max-width:560px;margin:0 auto;width:100%}
+.wttl{font-weight:700;font-size:18px}
+.wmeta{display:flex;justify-content:space-between;gap:4px 10px;font-size:13px;opacity:.92;margin:10px 0 6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.wbar{display:flex;gap:4px}.wbar i{flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.22)}
+.wbar i.ok{background:var(--gold)}
+.wbar i.skip{background:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 3px,rgba(255,255,255,.18) 3px 6px)}
+.wbar i.cur{box-shadow:0 0 0 2px #fff}
+.wbody{flex:1;padding:22px 16px 16px}
+.wbody h2{font-size:24px;line-height:1.2;margin:0 0 6px;outline:none}
+.wq{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.wfoot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.wfoot .in{display:grid;gap:8px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn.big{min-height:52px;font-size:17px}
+.werr{color:var(--bad);font-weight:600;font-size:14px;margin:10px 0 0}
+.werr:empty{display:none}
+.choice{display:grid;gap:10px;margin-top:14px}
+.choice button{text-align:left;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;min-height:64px}
+.choice button b{display:block;font-size:17px}.choice button span{color:var(--mute);font-size:14px}
+.choice button[aria-pressed=true]{border-color:var(--sel)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1px dashed var(--mute);border-radius:999px;padding:6px 12px;background:none;color:var(--ink);font:500 14px Outfit,sans-serif;cursor:pointer;min-height:38px}
+.card.open{border-left:5px solid var(--gold)}
+.link{background:none;border:0;color:var(--mute);text-decoration:underline;font:500 15px Outfit,sans-serif;cursor:pointer;padding:10px;min-height:44px}
+.wl .ed:first-child{border-top:0}
+.sumlist{margin:10px 0 0;padding-left:20px}.sumlist li{margin:4px 0}
+.msg{font-size:14px;color:var(--good);font-weight:600;margin:8px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Glühweinstand</h1><span class="demo" id="saved" role="status">✓ Gespeichert</span></div>
+  <div class="kpi">
+    <div><small>Umsatz</small><b id="kU">0 €</b></div>
+    <div class="g"><small>Gewinn</small><b id="kG">0 €</b></div>
+    <div><small>Getränke</small><b id="kB">0</b></div>
+  </div>
+  <div class="navw" id="navw"><nav role="tablist">
+    <button data-v="verkauf">Verkauf</button><button data-v="kosten">Kosten</button><button data-v="team">Team</button><button data-v="aufgaben">Aufgaben</button><button data-v="auswertung">Auswertung</button>
+  </nav></div>
+</header>
+<main id="app"></main>
+<div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-labelledby="wt" hidden></div>
+<input type="file" id="imp" accept=".json,application/json" hidden>
+<script>
+{
+const KEY="gluehweinstand-v1";
+const TASKS=()=>[
+  ["Vorher","Wechselgeld abzählen und notieren"],["Vorher","Stand aufbauen, Licht und Strom prüfen"],["Vorher","Glühwein erhitzen (ca. 70–75 °C, nicht kochen)"],
+  ["Vorher","Preisliste und Pfandhinweis aushängen"],["Vorher","Tassen zählen (Startbestand)"],["Vorher","Gewürze, Orangen, Schuss auffüllen"],
+  ["Während","Temperatur regelmäßig prüfen"],["Während","Jugendschutz: Wein ab 16, mit Schuss ab 18"],["Während","Tassen spülen und nachstellen"],
+  ["Während","Glühwein-Nachschub rechtzeitig nachfüllen"],["Während","Verkäufe im Tracker antippen"],["Während","Pausen absprechen"],
+  ["Abschluss","Kasse zählen und mit Kassensoll vergleichen"],["Abschluss","Tassen zählen (Endbestand)"],["Abschluss","Restmenge Glühwein notieren"],
+  ["Abschluss","Geräte reinigen, Stand sichern, Strom aus"]].map(([p,t])=>({p,t,who:"",done:false}));
+const empty=()=>({setup:false,open:[],vat:true,start:0,unit:"becher",size:0.2,mode:"tap",
+  products:[],pfand:{amount:0,out:0,back:0},fixed:[],staff:[],tasks:TASKS()});
+let S=empty(),view="verkauf",ask=null,W=null,okSave=true,msg="";
+try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);S=Object.assign(empty(),x);S.pfand=Object.assign(empty().pfand,x.pfand||{})}}catch(e){}
+try{const h=location.hash.slice(1);if(["verkauf","kosten","team","aufgaben","auswertung"].includes(h))view=h}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=v=>(Math.round(v*100)/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const lit=v=>(Math.round(v*10)/10).toLocaleString("de-DE")+" l";
+const r2=v=>Math.round(v*100)/100;
+const fc=v=>(Math.round(v*10)/10).toLocaleString("de-DE");
+const fmt=v=>String(r2(v)).replace(".",",");
+const n=v=>{const x=parseFloat(String(v).replace(",","."));return isFinite(x)?x:0};
+const num=v=>{const s=String(v).trim().replace(/[\s€]/g,"").replace(",",".");if(s==="")return NaN;const x=Number(s);return isFinite(x)&&x>=0?x:NaN};
+const $=s=>document.querySelector(s);
+
+/* ---------- Fragen der Einrichtung ---------- */
+const Q=[
+ {id:"products",lab:"Getränke & Preise",title:"Welche Getränke verkaufst du?",help:"Trag Name und Verkaufspreis pro Becher ein. Weitere Getränke kannst du jederzeit ergänzen."},
+ {id:"unit",lab:"Bechergröße",title:"Wie groß ist ein Becher?",help:"Und kennst du deinen Einkaufspreis pro Becher oder pro Liter?"},
+ {id:"cost",lab:"Einkaufspreise",title:"Was kostet dich der Einkauf?",help:"Wein bzw. Punsch, Gewürze und ggf. Schuss – so viel, wie du selbst bezahlst."},
+ {id:"fixed",lab:"Fixkosten",title:"Welche festen Kosten hast du pro Tag?",help:"Zum Beispiel Standmiete oder Strom. Hast du keine, tippe einfach auf Weiter."},
+ {id:"staff",lab:"Team",title:"Wer arbeitet am Stand?",help:"Mit Stunden und Stundenlohn, damit die Personalkosten stimmen. Arbeitest du ohne Lohn, trag 0 ein."},
+ {id:"pfand",lab:"Pfand",title:"Wie viel Pfand nimmst du pro Tasse?",help:"Pfand ist kein Umsatz, landet aber in der Kasse – wichtig für den Kassensturz."},
+ {id:"start",lab:"Wechselgeld",title:"Wie viel Wechselgeld liegt zu Beginn in der Kasse?",help:"Brauchst du abends für den Kassensturz."},
+ {id:"vat",lab:"Mehrwertsteuer",title:"Musst du Mehrwertsteuer abführen?",help:"Dann rechnet der Tracker 19 % aus dem Umsatz heraus. Als Kleinunternehmer meist nicht."},
+ {id:"mode",lab:"Erfassung",title:"Wie willst du Verkäufe erfassen?",help:"Kannst du jederzeit im Tab „Verkauf“ umstellen."}];
+const QL=id=>(Q.find(q=>q.id===id)||{}).lab||id;
+const LF={
+ products:{cls:"ed f",add:"+ Getränk",f:[["name","Getränk","z. B. Glühwein rot",0,1],["price","Preis € pro Becher","4,50",1]]},
+ fixed:{cls:"ed f",add:"+ Posten",f:[["name","Posten","z. B. Standmiete",0,1],["amount","Betrag €","0,00",1]]},
+ staff:{cls:"ed s",add:"+ Person",f:[["name","Name","z. B. Ich",0,1],["role","Aufgabe (optional)","z. B. Ausschank",0,1],["hours","Stunden","8",1],["wage","€ pro Stunde","13,90",1]]}};
+const known=id=>W&&W.st[id]==="ok"||(S.setup&&!S.open.includes(id));
+const addOpen=id=>{if(!S.open.includes(id))S.open.push(id)};
+const clearOpen=id=>{S.open=S.open.filter(x=>x!==id)};
+
+function openWiz(single){
+  const st={};if(S.setup)Q.forEach(q=>st[q.id]=S.open.includes(q.id)?"skip":"ok");
+  W={i:single?Q.findIndex(q=>q.id===single):-1,single:!!single,st,d:null};
+  loadDraft();$("#wiz").hidden=false;$("header").inert=true;$("main").inert=true;document.body.style.overflow="hidden";renderWiz()}
+function closeWiz(){W=null;$("#wiz").hidden=true;$("header").inert=false;$("main").inert=false;document.body.style.overflow="";render()}
+function loadDraft(){const q=Q[W.i];W.d=null;if(!q)return;
+  if(q.id==="products")W.d=S.products.length?S.products.map((p,j)=>({name:p.name,price:fmt(p.price),_oi:j})):[{name:"",price:""}];
+  if(q.id==="fixed")W.d=S.fixed.map((f,j)=>({name:f.name,amount:fmt(f.amount),_oi:j}));
+  if(q.id==="staff")W.d=S.staff.length?S.staff.map((s,j)=>({name:s.name,role:s.role,hours:fmt(s.hours),wage:fmt(s.wage),_oi:j})):[{name:"Ich",role:"",hours:"",wage:""}]}
+function sync(){W.d=[...$("#wiz").querySelectorAll("[data-row]")].map(row=>{const o={_oi:row.dataset.oi===""?undefined:+row.dataset.oi};row.querySelectorAll("[data-f]").forEach(i=>o[i.dataset.f]=i.value);return o})}
+
+function wList(id){const c=LF[id];let h=`<div class="wl">`;
+  W.d.forEach((r,j)=>{h+=`<div class="${c.cls}" data-row="${j}" data-oi="${r._oi??""}">`+c.f.map(([k,l,ph,isNum,full])=>`<div class="${full?"full":""}"><label class="l" for="w${j}${k}">${l}</label><input id="w${j}${k}" data-f="${k}" ${isNum?'inputmode="decimal"':'autocapitalize="sentences"'} value="${esc(r[k]??"")}" placeholder="${esc(ph)}"></div>`).join("")+`<button class="x" data-wdel="${j}" aria-label="Zeile löschen">×</button></div>`});
+  if(!W.d.length)h+=`<p class="note">Noch nichts eingetragen.</p>`;
+  h+=`</div><div class="acts"><button class="btn" data-wadd>${c.add}</button></div>`;
+  if(id==="fixed"){const have=W.d.map(r=>r.name.trim().toLowerCase());const sug=["Standmiete","Strom","Reinigung & Spülmittel","Servietten & Kleinkram","Tassenbruch"].filter(s=>!have.includes(s.toLowerCase()));
+    if(sug.length)h+=`<p class="note" style="margin-top:14px">Schnell hinzufügen:</p><div class="chips">${sug.map(s=>`<button class="chip" data-chip="${esc(s)}">+ ${esc(s)}</button>`).join("")}</div>`}
+  return h}
+
+function wStep(q){const id=q.id;
+  let h=`<div class="wq">${W.single?"Angabe nachtragen":"Frage "+(W.i+1)+" von "+Q.length}</div><h2 id="wt" tabindex="-1">${q.title}</h2><p class="note">${q.help}</p>`;
+  if(LF[id])h+=wList(id);
+  else if(id==="unit"){const L=S.unit==="liter";h+=`<label class="l" for="wsize">Bechergröße in Litern</label><input id="wsize" inputmode="decimal" value="${fmt(S.size)}" placeholder="0,2">
+    <label class="l" style="margin-top:16px">Meinen Einkaufspreis kenne ich pro</label><div class="seg" role="group" aria-label="Einheit"><button data-wu="becher" aria-pressed="${!L}">Becher</button><button data-wu="liter" aria-pressed="${L}">Liter</button></div>`}
+  else if(id==="cost"){if(!S.products.length)h+=`<div class="card">Du hast noch keine Getränke eingetragen. Die Einkaufspreise kannst du nachtragen, sobald deine Getränke angelegt sind.</div>`;
+    else{const L=S.unit==="liter";h+=S.products.map((p,j)=>`<div style="margin-bottom:12px"><label class="l" for="wc${j}">${esc(p.name)} – Einkauf € pro ${L?"Liter":"Becher"}</label><input id="wc${j}" data-ci="${j}" inputmode="decimal" value="${p.cost||known("cost")?fmt(L?p.cost/S.size:p.cost):""}" placeholder="${L?"3,50":"0,70"}"></div>`).join("")}}
+  else if(id==="pfand")h+=`<label class="l" for="wnum">Pfand pro Tasse in €</label><input id="wnum" inputmode="decimal" value="${known(id)||S.pfand.amount?fmt(S.pfand.amount):""}" placeholder="3,00"><div class="choice"><button data-wc="0"><b>Ich nehme kein Pfand</b><span>z. B. bei Einwegbechern</span></button></div>`;
+  else if(id==="start")h+=`<label class="l" for="wnum">Wechselgeld in €</label><input id="wnum" inputmode="decimal" value="${known(id)||S.start?fmt(S.start):""}" placeholder="200">`;
+  else if(id==="vat"){const k=known(id);h+=`<div class="choice"><button data-wc="1" aria-pressed="${k&&S.vat}"><b>Ja, 19 % herausrechnen</b><span>Gewinn wird ohne Mehrwertsteuer berechnet</span></button><button data-wc="0" aria-pressed="${k&&!S.vat}"><b>Nein</b><span>z. B. Kleinunternehmer – Umsatz zählt komplett</span></button></div>`}
+  else if(id==="mode"){const k=known(id);h+=`<div class="choice"><button data-wc="tap" aria-pressed="${k&&S.mode==="tap"}"><b>Jeden Becher antippen</b><span>Live-Zählung während des Verkaufs</span></button><button data-wc="ende" aria-pressed="${k&&S.mode==="ende"}"><b>Liter am Ende eintragen</b><span>Kanister vorher minus Rest – einmal abends</span></button></div>`}
+  return h+`<p class="werr" role="alert" id="werr"></p>`}
+
+function renderWiz(){
+  const q=Q[W.i],ok=Q.filter(x=>W.st[x.id]==="ok").length,sk=Q.filter(x=>W.st[x.id]==="skip").length,left=Q.length-ok-sk;
+  let head=`<div class="whead"><div class="in"><div class="wttl">${W.single?"Angabe nachtragen":"Stand einrichten"}</div>`;
+  if(!W.single)head+=`<div class="wmeta"><span>${q?`Frage ${W.i+1} von ${Q.length}`:W.i<0?`${Q.length} kurze Fragen`:"Geschafft"}</span><span>${ok} beantwortet${sk?` · ${sk} später`:""} · noch ${left}</span></div>
+    <div class="wbar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="${Q.length}" aria-valuenow="${ok+sk}">${Q.map((x,j)=>`<i class="${W.st[x.id]||""}${j===W.i?" cur":""}"></i>`).join("")}</div>`;
+  head+=`</div></div>`;
+  let body,foot;
+  if(W.i<0){body=`<h2 id="wt" tabindex="-1">Willkommen!</h2><p>Richte deinen Glühweinstand in ${Q.length} kurzen Fragen ein. Danach siehst du live Umsatz, Gewinn und Kassensoll.</p>
+    <p class="note">Weißt du etwas noch nicht? Tippe auf <b>„Später eintragen“</b> – der Tracker erinnert dich daran. Alles wird automatisch auf diesem Gerät gespeichert.</p>`;
+    foot=`<button class="btn pri big" data-wact="start">Los geht's</button><button class="link" data-wact="${S.setup?"close":"nosetup"}">${S.setup?"Abbrechen":"Ohne Einrichtung starten"}</button>`}
+  else if(!q){const open=Q.filter(x=>W.st[x.id]!=="ok");
+    body=`<h2 id="wt" tabindex="-1">${open.length?"Fast fertig!":"Alles eingerichtet!"}</h2>${open.length?`<p>Diese Angaben fehlen noch. Du findest sie im Tracker oben als Erinnerung und kannst sie mit einem Tipp nachtragen:</p><ul class="sumlist">${open.map(x=>`<li>${x.lab}</li>`).join("")}</ul>`:`<p>Dein Stand ist startklar. Viel Erfolg beim Verkauf!</p>`}`;
+    foot=`<button class="btn pri big" data-wact="finish">Zum Tracker</button><button class="btn" data-wact="back">Zurück</button>`}
+  else{body=wStep(q);const noNext=q.id==="vat"||q.id==="mode"||(q.id==="cost"&&!S.products.length);
+    foot=(noNext?"":`<button class="btn pri big" data-wact="next">${W.single?"Speichern":"Weiter"}</button>`)+`<div class="r2"><button class="btn" data-wact="${W.single?"close":"back"}">${W.single?"Abbrechen":"Zurück"}</button><button class="btn" data-wact="skip">Später eintragen</button></div>`}
+  const wz=$("#wiz");wz.innerHTML=head+`<div class="wbody">${body}</div><div class="wfoot"><div class="in">${foot}</div></div>`;wz.scrollTop=0;
+  const first=wz.querySelector(".wbody input");
+  if(first&&matchMedia("(pointer:fine)").matches)first.focus();else{const t=$("#wt");if(t)t.focus({preventScroll:true})}}
+
+/* Antwort prüfen und übernehmen; gibt Fehlertext zurück oder "" */
+function commit(){const id=Q[W.i].id;
+  if(LF[id]){sync();const c=LF[id],numK=c.f.filter(f=>f[3]).map(f=>f[0]);
+    const rows=W.d.filter(r=>c.f.some(([k])=>k!=="role"&&String(r[k]??"").trim()&&!(id==="staff"&&k==="name"&&r[k].trim()==="Ich"&&!r.hours&&!r.wage)));
+    if(id==="products"&&!rows.length)return"Trag mindestens ein Getränk ein – oder tippe auf „Später eintragen“.";
+    for(const r of rows){const nm=String(r.name||"").trim();
+      if(!nm)return id==="staff"?"Bei einer Person fehlt der Name.":id==="fixed"?"Bei einem Posten fehlt die Bezeichnung.":"Bei einem Getränk fehlt der Name.";
+      for(const k of numK){const v=num(r[k]);if(isNaN(v)||(k==="price"&&v<=0))return`Bei „${nm}“ fehlt ${k==="price"?"ein gültiger Preis (z. B. 4,50)":k==="amount"?"der Betrag":k==="hours"?"die Stundenzahl":"der Stundenlohn"}.`}}
+    if(id==="products")S.products=rows.map(r=>{const o=S.products[r._oi];return{name:r.name.trim(),price:num(r.price),cost:o?o.cost:0,count:o?o.count:0}});
+    if(id==="fixed")S.fixed=rows.map(r=>({name:r.name.trim(),amount:num(r.amount)}));
+    if(id==="staff"){S.staff=rows.map(r=>{const o=S.staff[r._oi],nm=r.name.trim();if(o&&o.name!==nm)S.tasks.forEach(t=>{if(t.who===o.name)t.who=nm});return{name:nm,role:String(r.role||"").trim(),hours:num(r.hours),wage:num(r.wage)}})}
+    return""}
+  if(id==="unit"){const sz=num($("#wsize").value);if(!(sz>0)||sz>5)return"Bitte die Bechergröße in Litern eintragen, z. B. 0,2.";
+    const u=$("#wiz [data-wu][aria-pressed=true]").dataset.wu;if(sz!==S.size){const f=sz/S.size;S.products.forEach(p=>p.cost=p.cost*f)}S.size=sz;S.unit=u;return""}
+  if(id==="cost"){const ins=[...$("#wiz").querySelectorAll("[data-ci]")];for(const i of ins){if(isNaN(num(i.value)))return`Bei „${S.products[+i.dataset.ci].name}“ fehlt der Einkaufspreis.`}
+    ins.forEach(i=>{const v=num(i.value);S.products[+i.dataset.ci].cost=S.unit==="liter"?v*S.size:v});return""}
+  if(id==="pfand"||id==="start"){const v=num($("#wnum").value);if(isNaN(v))return"Bitte einen Betrag eintragen – oder „Später eintragen“ wählen.";if(id==="pfand")S.pfand.amount=v;else S.start=v;return""}
+  return""}
+function accept(){const id=Q[W.i].id;W.st[id]="ok";clearOpen(id);save();advance()}
+function advance(){if(W.single){closeWiz();return}W.i++;loadDraft();renderWiz()}
+function wAct(a){
+  if(a==="start"){W.i=0;loadDraft();renderWiz()}
+  else if(a==="nosetup"){Q.forEach(q=>addOpen(q.id));S.setup=true;save();closeWiz()}
+  else if(a==="close")closeWiz();
+  else if(a==="finish"){S.setup=true;save();closeWiz()}
+  else if(a==="back"){W.i--;loadDraft();renderWiz()}
+  else if(a==="skip"){if(W.single){closeWiz();return}const id=Q[W.i].id;W.st[id]="skip";addOpen(id);save();advance()}
+  else if(a==="next"){const e=commit();if(e){$("#werr").textContent=e;return}accept()}}
+$("#wiz").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!W)return;
+  if(b.dataset.wact)return wAct(b.dataset.wact);
+  if(b.hasAttribute("data-wadd")||b.dataset.chip){sync();const c=LF[Q[W.i].id],o={};c.f.forEach(([k])=>o[k]="");if(b.dataset.chip)o.name=b.dataset.chip;W.d.push(o);renderWiz();
+    const rows=$("#wiz").querySelectorAll("[data-row]");const r=rows[rows.length-1];if(r){const inp=r.querySelectorAll("input")[b.dataset.chip?1:0];inp.focus()}return}
+  if(b.dataset.wdel){sync();W.d.splice(+b.dataset.wdel,1);renderWiz();return}
+  if(b.dataset.wu){b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));return}
+  if(b.dataset.wc!=null){const id=Q[W.i].id,v=b.dataset.wc;
+    if(id==="vat")S.vat=v==="1";else if(id==="mode")S.mode=v;else if(id==="pfand")S.pfand.amount=0;accept()}});
+$("#wiz").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();wAct("next")}});
+
+/* ---------- Berechnung und Ansichten ---------- */
+function calc(){
+  const brutto=S.products.reduce((a,p)=>a+p.price*p.count,0);
+  const vat=S.vat?brutto-brutto/1.19:0,netto=brutto-vat;
+  const ware=S.products.reduce((a,p)=>a+p.cost*p.count,0);
+  const staff=S.staff.reduce((a,s)=>a+s.hours*s.wage,0);
+  const fixed=S.fixed.reduce((a,f)=>a+f.amount,0);
+  const cups=S.products.reduce((a,p)=>a+p.count,0);
+  const gewinn=netto-ware-staff-fixed;
+  const pfandKasse=(S.pfand.out-S.pfand.back)*S.pfand.amount;
+  const avgDb=cups?(netto-ware)/cups:0;
+  const breakEven=avgDb>0?Math.ceil((staff+fixed)/avgDb):null;
+  return{brutto,vat,netto,ware,staff,fixed,cups,gewinn,pfandKasse,soll:S.start+brutto+pfandKasse,avgDb,breakEven}}
+
+function vOpen(){if(!S.setup||!S.open.length||view==="aufgaben")return"";
+  return`<div class="card open"><h2>Noch offen (${S.open.length})</h2><p class="note">Diese Angaben fehlen noch. Ohne sie stimmt die Auswertung nicht ganz.</p><div class="chips">${S.open.map(id=>`<button class="btn" data-fill="${id}">${esc(QL(id))} eintragen</button>`).join("")}</div></div>`}
+const noProducts=`<div class="card"><h2>Noch keine Getränke</h2><p class="note">Lege zuerst deine Getränke mit Preis an, dann kannst du hier Verkäufe erfassen.</p><div class="acts"><button class="btn pri" data-fill="products">Getränke anlegen</button></div></div>`;
+
+function vVerkauf(){
+  const E=S.mode==="ende";
+  let h=`<div class="seg" role="group" aria-label="Erfassung"><button data-mode="tap" aria-pressed="${!E}">Pro Becher antippen</button><button data-mode="ende" aria-pressed="${E}">Liter am Ende eintragen</button></div>`;
+  if(!S.products.length)h+=noProducts+`<div>`;
+  else if(E){h+=`<div class="card"><h2>Verkaufte Liter</h2><p class="note">Trag pro Getränk ein, wie viele Liter weg sind (z. B. Kanister vorher minus Rest). Bechergröße: ${lit(S.size)}.</p>`;
+    S.products.forEach((p,i)=>h+=`<div class="ed p"><div class="full" style="font-weight:600">${esc(p.name)} · ${eur(p.price)}</div><div><label class="l">Liter verkauft</label><input inputmode="decimal" data-lit="${i}" value="${p.count?fmt(p.count*S.size):""}" placeholder="0"></div><div style="padding-bottom:10px;font-size:14px;color:var(--mute)">≈ ${fc(p.count)} Becher<br><b style="color:var(--ink)">${eur(p.price*p.count)}</b></div><span></span></div>`);
+    h+=`</div><div>`}
+  else{h+=`<p class="note">Tippe bei jedem Verkauf auf das Getränk. Mit − nimmst du einen Fehlklick zurück.</p><div class="tiles">`;
+    S.products.forEach((p,i)=>h+=`<div class="tile" role="button" tabindex="0" data-add="${i}"><button class="minus" data-sub="${i}" aria-label="Einen weniger">−</button><div class="nm">${esc(p.name)}</div><div class="pr">${eur(p.price)} · ${lit(p.count*S.size)}</div><div class="ct">${fc(p.count)}</div></div>`)}
+  h+=`</div><div class="card" style="margin-top:12px"><h2>Pfandtassen (${eur(S.pfand.amount)})</h2><div class="pf">
+   <div class="cnt"><span>Ausgegeben</span><div><button class="sm" data-pf="out:-1" aria-label="weniger">−</button><b>${S.pfand.out}</b><button class="sm" data-pf="out:1" aria-label="mehr">+</button></div></div>
+   <div class="cnt"><span>Zurück</span><div><button class="sm" data-pf="back:-1" aria-label="weniger">−</button><b>${S.pfand.back}</b><button class="sm" data-pf="back:1" aria-label="mehr">+</button></div></div></div>
+   <p class="note" style="margin-top:10px">Pfand in der Kasse: <b>${eur(calc().pfandKasse)}</b>. Pfand ist kein Umsatz.</p></div>`;
+  return h}
+
+function vKosten(){
+  const c=calc(),L=S.unit==="liter";
+  let h=`<div class="card"><h2>Einkauf eingeben</h2><div class="ed p"><div><label class="l">Einkaufspreis pro</label><select data-unit><option value="becher" ${L?"":"selected"}>Becher</option><option value="liter" ${L?"selected":""}>Liter</option></select></div><div><label class="l">Bechergröße (Liter)</label><input inputmode="decimal" data-size value="${fmt(S.size)}"></div><span></span></div></div>`;
+  h+=`<div class="card"><h2>Getränke: Preis und Einkauf pro ${L?"Liter":"Becher"}</h2>`;
+  if(!S.products.length)h+=`<p class="note">Noch keine Getränke angelegt.</p>`;
+  S.products.forEach((p,i)=>h+=`<div class="ed p"><div class="full"><label class="l">Getränk</label><input data-k="products.${i}.name" value="${esc(p.name)}"></div><div><label class="l">Preis €/Becher</label><input inputmode="decimal" data-k="products.${i}.price" value="${p.price.toFixed(2).replace(".",",")}"></div><div><label class="l">Einkauf €/${L?"Liter":"Becher"}</label><input inputmode="decimal" data-k="products.${i}.cost" value="${(L?r2(p.cost/S.size):r2(p.cost)).toFixed(2).replace(".",",")}"></div><button class="x" data-del="products.${i}" aria-label="Löschen">×</button></div>`);
+  h+=`<div class="acts"><button class="btn" data-addrow="products">+ Getränk</button></div><p class="note">${L?`Einkauf pro Liter wird automatisch auf den Becher (${lit(S.size)}) umgerechnet.`:`Einkauf pro Becher (${lit(S.size)}) = Wein/Punsch, Gewürze und ggf. Schuss.`}</p></div>`;
+  h+=`<div class="card"><h2>Fixkosten für den Tag</h2>`;
+  if(!S.fixed.length)h+=`<p class="note">Keine Fixkosten eingetragen.</p>`;
+  S.fixed.forEach((f,i)=>h+=`<div class="ed f"><div class="full"><label class="l">Posten</label><input data-k="fixed.${i}.name" value="${esc(f.name)}"></div><div><label class="l">Betrag €</label><input inputmode="decimal" data-k="fixed.${i}.amount" value="${fmt(f.amount)}"></div><button class="x" data-del="fixed.${i}" aria-label="Löschen">×</button></div>`);
+  h+=`<div class="acts"><button class="btn" data-addrow="fixed">+ Posten</button></div><div class="row tot"><span>Summe Fixkosten</span><span>${eur(c.fixed)}</span></div></div>`;
+  h+=`<div class="card"><h2>Kasse & Steuer</h2><div class="ed p"><div><label class="l">Wechselgeld zu Beginn €</label><input inputmode="decimal" data-k="start" value="${fmt(S.start)}"></div><div><label class="l">Pfand pro Tasse €</label><input inputmode="decimal" data-k="pfand.amount" value="${fmt(S.pfand.amount)}"></div><span></span></div>
+   <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" data-vat style="width:22px;height:22px" ${S.vat?"checked":""}> 19 % MwSt. vom Umsatz abziehen</label></div>`;
+  return h}
+
+function vTeam(){
+  const c=calc();
+  let h=`<div class="card"><h2>Mitarbeiter</h2>`;
+  if(!S.staff.length)h+=`<p class="note">Noch niemand eingetragen.</p>`;
+  S.staff.forEach((s,i)=>h+=`<div class="ed s"><div class="full"><label class="l">Name</label><input data-k="staff.${i}.name" value="${esc(s.name)}"></div><div class="full"><label class="l">Aufgabe</label><input data-k="staff.${i}.role" value="${esc(s.role)}"></div><div><label class="l">Std.</label><input inputmode="decimal" data-k="staff.${i}.hours" value="${fmt(s.hours)}"></div><div><label class="l">€/Std.</label><input inputmode="decimal" data-k="staff.${i}.wage" value="${fmt(s.wage)}"></div><button class="x" data-del="staff.${i}" aria-label="Löschen">×</button></div>`);
+  h+=`<div class="acts"><button class="btn" data-addrow="staff">+ Mitarbeiter</button></div>
+   <div class="row tot"><span>Personalkosten</span><span>${eur(c.staff)}</span></div></div>
+   <p class="note">Als Orientierung liegt der gesetzliche Mindestlohn 2026 bei 13,90 € pro Stunde. Arbeitgeberkosten wie Sozialabgaben sind hier nicht eingerechnet.</p>`;
+  return h}
+
+function vAufgaben(){
+  const done=S.tasks.filter(t=>t.done).length;
+  let h=`<div class="card"><h2>Aufgaben (${done} von ${S.tasks.length})</h2><div class="prog"><i style="width:${S.tasks.length?done/S.tasks.length*100:0}%"></i></div>`;
+  ["Vorher","Während","Abschluss"].forEach(ph=>{h+=`<h3>${ph==="Während"?"Während des Verkaufs":ph==="Vorher"?"Vor dem Öffnen":"Nach Schluss"}</h3>`;
+    S.tasks.forEach((t,i)=>{if(t.p!==ph)return;
+      h+=`<div class="task ${t.done?"done":""}"><input type="checkbox" data-done="${i}" ${t.done?"checked":""} aria-label="erledigt"><textarea class="tt" rows="1" data-tt="${i}" aria-label="Aufgabe">${esc(t.t)}</textarea><div class="tw"><input data-who="${i}" list="names" value="${esc(t.who||"")}" placeholder="Wer?" aria-label="Wer"><button class="x" data-tdel="${i}" aria-label="Aufgabe löschen">×</button></div></div>`})});
+  h+=`<datalist id="names">${S.staff.map(s=>`<option value="${esc(s.name)}">`).join("")}</datalist>
+  <h3>Neue Aufgabe</h3><div class="ed f" style="grid-template-columns:minmax(0,1fr)"><input id="newTask" placeholder="Was ist zu tun?"></div>
+  <div class="ed p"><select id="newPh"><option value="Vorher">Vor dem Öffnen</option><option value="Während" selected>Während des Verkaufs</option><option value="Abschluss">Nach Schluss</option></select><input id="newWho" list="names" placeholder="Wer?"><button class="btn" id="addTask" style="padding:0">+</button></div>
+  <p class="note">Tippe auf eine Aufgabe oder einen Namen, um ihn zu ändern. Namen kannst du frei eintippen oder aus dem Team auswählen.</p></div>`;
+  return h}
+
+function vAuswertung(){
+  const c=calc(),mx=Math.max(1,...S.products.map(p=>p.price*p.count));
+  let h=`<div class="card"><h2>Gewinn heute</h2>
+   <div class="row"><span>Umsatz (brutto)</span><span>${eur(c.brutto)}</span></div>
+   ${S.vat?`<div class="row"><span>− MwSt. 19 %</span><span>${eur(c.vat)}</span></div><div class="row"><span>Umsatz netto</span><span>${eur(c.netto)}</span></div>`:""}
+   <div class="row"><span>− Wareneinsatz</span><span>${eur(c.ware)}</span></div>
+   <div class="row"><span>− Personal</span><span>${eur(c.staff)}</span></div>
+   <div class="row"><span>− Fixkosten</span><span>${eur(c.fixed)}</span></div>
+   <div class="row tot"><span>Gewinn</span><span class="${c.gewinn>=0?"pos":"neg"}">${eur(c.gewinn)}</span></div></div>`;
+  if(S.products.length)h+=`<div class="card"><h2>Pro Getränk</h2>${
+    S.products.map(p=>{const net=S.vat?p.price/1.19:p.price;return`<div class="pg"><b>${esc(p.name)}</b><dl><div><dt>Stück</dt><dd>${fc(p.count)}</dd></div><div><dt>Liter</dt><dd>${lit(p.count*S.size)}</dd></div><div><dt>Umsatz</dt><dd>${eur(p.price*p.count)}</dd></div><div><dt>Gew./Stk.*</dt><dd>${eur(net-p.cost)}</dd></div></dl></div>`}).join("")
+   }<p class="note">* Preis${S.vat?" ohne MwSt.":""} minus Einkauf, vor Personal- und Fixkosten.</p>
+   <div class="bars">${S.products.map(p=>`<div class="b"><div><span>${esc(p.name)}</span><span>${eur(p.price*p.count)}</span></div><i style="width:${p.price*p.count/mx*100}%"></i></div>`).join("")}</div></div>`;
+  h+=`<div class="card"><h2>Kennzahlen</h2>
+   <div class="row"><span>Verkaufte Menge</span><span>${lit(c.cups*S.size)}</span></div>
+   <div class="row"><span>Gewinn pro Liter (alles eingerechnet)</span><span>${c.cups?eur(c.gewinn/(c.cups*S.size)):"–"}</span></div>
+   <div class="row"><span>Gewinn pro Getränk (alles eingerechnet)</span><span>${c.cups?eur(c.gewinn/c.cups):"–"}</span></div>
+   <div class="row"><span>Kostendeckung ab</span><span>${c.breakEven!=null?c.breakEven+" Getränken":"–"}</span></div>
+   <div class="row"><span>Pfand in der Kasse</span><span>${eur(c.pfandKasse)}</span></div>
+   <div class="row tot"><span>Kassensoll</span><span>${eur(c.soll)}</span></div>
+   <p class="note">Kassensoll = Wechselgeld + Umsatz + einbehaltenes Pfand. Damit vergleichst du beim Kassensturz.</p></div>
+   <div class="card"><h2>Für morgen</h2><p class="note">Setzt Verkäufe, Pfand und Aufgaben auf null. Preise, Kosten und Team bleiben.</p>
+   ${ask==="zero"?`<div class="acts"><button class="btn dan" id="zeroY">Ja, auf null setzen</button><button class="btn" id="cancel">Abbrechen</button></div>`:`<div class="acts"><button class="btn pri" id="zero">Zähler auf null setzen</button></div>`}</div>
+   <div class="card"><h2>Daten sichern</h2><p class="note">Alles wird automatisch in diesem Browser auf diesem Gerät gespeichert. Für ein Backup oder zum Umziehen auf ein anderes Gerät lädst du eine Sicherungsdatei herunter.</p>
+   <div class="acts"><button class="btn pri" id="exp">Sicherung herunterladen</button><button class="btn" id="impB">Sicherung laden</button></div>${msg?`<p class="msg" role="status">${esc(msg)}</p>`:""}</div>
+   <div class="card"><h2>Einstellungen</h2><div class="acts"><button class="btn" id="rewiz">Einrichtung erneut durchgehen</button></div>
+   ${ask==="wipe"?`<p class="note" style="margin-top:12px">Wirklich alle Daten auf diesem Gerät löschen? Das lässt sich nicht rückgängig machen.</p><div class="acts"><button class="btn dan" id="wipeY">Ja, alles löschen</button><button class="btn" id="cancel">Abbrechen</button></div>`:`<div class="acts"><button class="btn dan" id="wipe">Alle Daten löschen</button></div>`}</div>`;
+  return h}
+
+function render(){
+  const c=calc();
+  $("#kU").textContent=eur(c.brutto);$("#kG").textContent=eur(c.gewinn);$("#kB").textContent=fc(c.cups);
+  const sv=$("#saved");sv.textContent=okSave?"✓ Gespeichert":"⚠ Nicht gespeichert";sv.title=okSave?"Automatisch auf diesem Gerät gespeichert":"Speichern im Browser nicht möglich (z. B. privater Modus). Bitte unter Auswertung eine Sicherung herunterladen.";
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
+  const y=scrollY;
+  app.innerHTML=vOpen()+{verkauf:vVerkauf,kosten:vKosten,team:vTeam,aufgaben:vAufgaben,auswertung:vAuswertung}[view]();
+  app.querySelectorAll("textarea.tt").forEach(sz);navEnd();
+  scrollTo(0,y)}
+function sz(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
+function navEnd(){const nv=$("nav");$("#navw").classList.toggle("end",nv.scrollLeft+nv.clientWidth>=nv.scrollWidth-4)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));okSave=true}catch(e){okSave=false}}
+function setPath(path,val){const k=path.split(".");let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=val}
+function openOf(k){if(/^products\.\d+\.cost$/.test(k))return"cost";if(/^products\./.test(k))return"products";if(/^fixed\./.test(k))return"fixed";if(/^staff\./.test(k))return"staff";if(k==="start")return"start";if(k==="pfand.amount")return"pfand";return null}
+
+const app=$("#app");
+$("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;ask=null;msg="";try{history.replaceState(null,"","#"+view)}catch(_){}render();scrollTo(0,0)});
+$("nav").addEventListener("scroll",navEnd,{passive:true});addEventListener("resize",navEnd);
+app.addEventListener("click",e=>{
+  const sub=e.target.closest("[data-sub]");
+  if(sub){const p=S.products[+sub.dataset.sub];p.count=Math.max(0,Math.round(p.count)-1);save();render();return}
+  const add=e.target.closest("[data-add]");
+  if(add){const i=+add.dataset.add;S.products[i].count=Math.round(S.products[i].count)+1;save();render();const t=app.querySelector(`[data-add="${i}"]`);if(t)t.classList.add("flash");return}
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.fill)openWiz(b.dataset.fill);
+  else if(b.dataset.mode){S.mode=b.dataset.mode;clearOpen("mode");save();render()}
+  else if(b.dataset.pf){const[k,d]=b.dataset.pf.split(":");S.pfand[k]=Math.max(0,S.pfand[k]+ +d);save();render()}
+  else if(b.dataset.del){const[k,i]=b.dataset.del.split(".");S[k].splice(+i,1);save();render()}
+  else if(b.dataset.addrow){const k=b.dataset.addrow;S[k].push(k==="products"?{name:"Neues Getränk",price:4,cost:0,count:0}:k==="fixed"?{name:"Neuer Posten",amount:0}:{name:"Neu",role:"",hours:0,wage:0});save();render()}
+  else if(b.dataset.tdel){S.tasks.splice(+b.dataset.tdel,1);save();render()}
+  else if(b.id==="addTask"){const v=$("#newTask").value.trim();if(v){S.tasks.push({p:$("#newPh").value,t:v,who:$("#newWho").value.trim(),done:false});save();render()}}
+  else if(b.id==="zero"||b.id==="wipe"){ask=b.id;render()}
+  else if(b.id==="cancel"){ask=null;render()}
+  else if(b.id==="zeroY"){S.products.forEach(p=>p.count=0);S.pfand.out=0;S.pfand.back=0;S.tasks.forEach(t=>t.done=false);ask=null;save();render()}
+  else if(b.id==="wipeY"){S=empty();ask=null;msg="";try{localStorage.removeItem(KEY)}catch(_){}view="verkauf";render();openWiz()}
+  else if(b.id==="rewiz")openWiz();
+  else if(b.id==="exp"){try{const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`gluehweinstand-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);msg="Sicherung heruntergeladen."}catch(_){msg="Download nicht möglich."}render()}
+  else if(b.id==="impB")$("#imp").click()});
+$("#imp").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{try{const x=JSON.parse(rd.result);if(!x||!Array.isArray(x.products))throw 0;S=Object.assign(empty(),x);S.pfand=Object.assign(empty().pfand,x.pfand||{});S.setup=true;save();msg="Sicherung geladen."}catch(_){msg="Diese Datei ist keine gültige Sicherung."}e.target.value="";render()};rd.readAsText(f)});
+app.addEventListener("input",e=>{if(e.target.matches("textarea.tt"))sz(e.target)});
+app.addEventListener("keydown",e=>{const t=e.target.closest("[data-add]");if(t&&(e.key==="Enter"||e.key===" ")&&e.target===t){e.preventDefault();t.click()}});
+app.addEventListener("change",e=>{const el=e.target;
+  if(el.dataset.lit){S.products[+el.dataset.lit].count=Math.max(0,n(el.value))/S.size;save();render();return}
+  if(el.hasAttribute("data-unit")){S.unit=el.value;clearOpen("unit");save();render();return}
+  if(el.hasAttribute("data-size")){const ns=n(el.value);if(ns>0){const f=ns/S.size;S.products.forEach(p=>p.cost=p.cost*f);S.size=ns;clearOpen("unit")}save();render();return}
+  if(el.dataset.k&&/^staff\.\d+\.name$/.test(el.dataset.k)){const i=+el.dataset.k.split(".")[1],old=S.staff[i].name,nv=el.value.trim()||old;S.tasks.forEach(t=>{if(t.who===old)t.who=nv});S.staff[i].name=nv;clearOpen("staff");save();render();return}
+  if(el.dataset.k){const k=el.dataset.k,isText=/\.(name|role)$/.test(k);let v=isText?el.value.trim():Math.max(0,n(el.value));if(/\.cost$/.test(k)&&S.unit==="liter")v=v*S.size;setPath(k,v);const o=openOf(k);if(o)clearOpen(o);save();render()}
+  else if(el.dataset.done){S.tasks[+el.dataset.done].done=el.checked;save();render()}
+  else if(el.dataset.who){S.tasks[+el.dataset.who].who=el.value.trim();save();render()}
+  else if(el.dataset.tt){const v=el.value.trim();if(v)S.tasks[+el.dataset.tt].t=v;save();render()}
+  else if(el.hasAttribute("data-vat")){S.vat=el.checked;clearOpen("vat");save();render()}});
+
+save();render();
+if(!S.setup)openWiz();
+}
+</script>
+</body>
+</html>
