@@ -136,7 +136,7 @@ td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;white-space
   <div class="kpi">
     <div><small>Umsatz</small><b id="kU">0 €</b></div>
     <div class="g"><small>Gewinn</small><b id="kG">0 €</b></div>
-    <div><small>Getränke</small><b id="kB">0</b></div>
+    <div><small>Verkauft</small><b id="kB">0</b></div>
   </div>
   <div class="navw" id="navw"><nav role="tablist">
     <button data-v="verkauf">Verkauf</button><button data-v="kosten">Kosten</button><button data-v="team">Team</button><button data-v="aufgaben">Aufgaben</button><button data-v="auswertung">Auswertung</button>
@@ -156,10 +156,10 @@ const TASKS=()=>[
   ["Abschluss","Kasse zählen und mit Kassensoll vergleichen"],["Abschluss","Tassen zählen (Endbestand)"],["Abschluss","Restmenge Glühwein notieren"],
   ["Abschluss","Geräte reinigen, Stand sichern, Strom aus"]].map(([p,t])=>({p,t,who:"",done:false}));
 const empty=()=>({setup:false,open:[],vat:true,start:0,unit:"liter",size:0.2,mode:"tap",
-  products:[],pfand:{amount:0,out:0,back:0},fixed:[],staff:[],tasks:TASKS()});
+  products:[],food:[],foodVat:7,pfand:{amount:0,out:0,back:0},fixed:[],staff:[],tasks:TASKS()});
 let S=empty(),view="verkauf",ask=null,W=null,okSave=true,msg="";
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);S=Object.assign(empty(),x);S.pfand=Object.assign(empty().pfand,x.pfand||{})}}catch(e){}
-S.unit="liter";
+S.unit="liter";if(!Array.isArray(S.food))S.food=[];
 try{const h=location.hash.slice(1);if(["verkauf","kosten","team","aufgaben","auswertung"].includes(h))view=h}catch(e){}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const eur=v=>(Math.round(v*100)/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
@@ -176,15 +176,17 @@ const Q=[
  {id:"products",lab:"Getränke & Preise",title:"Welche Getränke verkaufst du?",help:"Trag Name und Verkaufspreis pro Becher ein. Weitere Getränke kannst du jederzeit ergänzen."},
  {id:"unit",lab:"Bechergröße",title:"Wie groß ist ein Becher?",help:"Damit rechnet der Tracker deinen Einkaufspreis pro Liter auf den Becher um."},
  {id:"cost",lab:"Einkaufspreise",title:"Was kostet dich der Einkauf?",help:"Preis pro Liter fertigem Getränk: Wein bzw. Punsch, Gewürze und ggf. Schuss. Der Tracker rechnet ihn auf den Becher um."},
+ {id:"food",lab:"Essen",title:"Verkaufst du auch Essen?",help:"Zum Beispiel Bratwurst, Crêpes oder gebrannte Mandeln – mit Verkaufs- und Einkaufspreis pro Stück. Kein Essen? Dann einfach weiter."},
  {id:"fixed",lab:"Fixkosten",title:"Welche festen Kosten hast du pro Tag?",help:"Zum Beispiel Standmiete oder Strom. Hast du keine, tippe einfach auf Weiter."},
  {id:"staff",lab:"Team",title:"Wer arbeitet am Stand?",help:"Mit Stunden und Stundenlohn, damit die Personalkosten stimmen. Arbeitest du ohne Lohn, trag 0 ein."},
  {id:"pfand",lab:"Pfand",title:"Wie viel Pfand nimmst du pro Tasse?",help:"Pfand ist kein Umsatz, landet aber in der Kasse – wichtig für den Kassensturz."},
  {id:"start",lab:"Wechselgeld",title:"Wie viel Wechselgeld liegt zu Beginn in der Kasse?",help:"Brauchst du abends für den Kassensturz."},
- {id:"vat",lab:"Mehrwertsteuer",title:"Musst du Mehrwertsteuer abführen?",help:"Dann rechnet der Tracker 19 % aus dem Umsatz heraus. Als Kleinunternehmer meist nicht."},
+ {id:"vat",lab:"Mehrwertsteuer",title:"Musst du Mehrwertsteuer abführen?",help:"Dann rechnet der Tracker die Steuer aus dem Umsatz heraus: 19 % bei Getränken, 7 % bei Essen zum Mitnehmen (änderbar unter Kosten). Als Kleinunternehmer meist nicht."},
  {id:"mode",lab:"Erfassung",title:"Wie willst du Verkäufe erfassen?",help:"Kannst du jederzeit im Tab „Verkauf“ umstellen."}];
 const QL=id=>(Q.find(q=>q.id===id)||{}).lab||id;
 const LF={
  products:{cls:"ed f",add:"+ Getränk",f:[["name","Getränk","z. B. Glühwein rot",0,1],["price","Preis € pro Becher","4,50",1]]},
+ food:{cls:"ed p",add:"+ Speise",f:[["name","Speise","z. B. Bratwurst",0,1],["price","Preis € pro Stück","3,50",1],["cost","Einkauf € pro Stück","1,20",1]]},
  fixed:{cls:"ed f",add:"+ Posten",f:[["name","Posten","z. B. Standmiete",0,1],["amount","Betrag €","0,00",1]]},
  staff:{cls:"ed s",add:"+ Person",f:[["name","Name","z. B. Ich",0,1],["role","Aufgabe (optional)","z. B. Ausschank",0,1],["hours","Stunden","8",1],["wage","€ pro Stunde","13,90",1]]}};
 const known=id=>W&&W.st[id]==="ok"||(S.setup&&!S.open.includes(id));
@@ -198,6 +200,7 @@ function openWiz(single){
 function closeWiz(){W=null;$("#wiz").hidden=true;$("header").inert=false;$("main").inert=false;document.body.style.overflow="";render()}
 function loadDraft(){const q=Q[W.i];W.d=null;if(!q)return;
   if(q.id==="products")W.d=S.products.length?S.products.map((p,j)=>({name:p.name,price:fmt(p.price),_oi:j})):[{name:"",price:""}];
+  if(q.id==="food")W.d=S.food.map((p,j)=>({name:p.name,price:fmt(p.price),cost:fmt(p.cost),_oi:j}));
   if(q.id==="fixed")W.d=S.fixed.map((f,j)=>({name:f.name,amount:fmt(f.amount),_oi:j}));
   if(q.id==="staff")W.d=S.staff.length?S.staff.map((s,j)=>({name:s.name,role:s.role,hours:fmt(s.hours),wage:fmt(s.wage),_oi:j})):[{name:"Ich",role:"",hours:"",wage:""}]}
 function sync(){W.d=[...$("#wiz").querySelectorAll("[data-row]")].map(row=>{const o={_oi:row.dataset.oi===""?undefined:+row.dataset.oi};row.querySelectorAll("[data-f]").forEach(i=>o[i.dataset.f]=i.value);return o})}
@@ -248,9 +251,10 @@ function commit(){const id=Q[W.i].id;
     const rows=W.d.filter(r=>c.f.some(([k])=>k!=="role"&&String(r[k]??"").trim()&&!(id==="staff"&&k==="name"&&r[k].trim()==="Ich"&&!r.hours&&!r.wage)));
     if(id==="products"&&!rows.length)return"Trag mindestens ein Getränk ein – oder tippe auf „Später eintragen“.";
     for(const r of rows){const nm=String(r.name||"").trim();
-      if(!nm)return id==="staff"?"Bei einer Person fehlt der Name.":id==="fixed"?"Bei einem Posten fehlt die Bezeichnung.":"Bei einem Getränk fehlt der Name.";
-      for(const k of numK){const v=num(r[k]);if(isNaN(v)||(k==="price"&&v<=0))return`Bei „${nm}“ fehlt ${k==="price"?"ein gültiger Preis (z. B. 4,50)":k==="amount"?"der Betrag":k==="hours"?"die Stundenzahl":"der Stundenlohn"}.`}}
+      if(!nm)return id==="staff"?"Bei einer Person fehlt der Name.":id==="fixed"?"Bei einem Posten fehlt die Bezeichnung.":id==="food"?"Bei einer Speise fehlt der Name.":"Bei einem Getränk fehlt der Name.";
+      for(const k of numK){const v=num(r[k]);if(isNaN(v)||(k==="price"&&v<=0))return`Bei „${nm}“ fehlt ${k==="price"?"ein gültiger Preis (z. B. 4,50)":k==="cost"?"der Einkaufspreis":k==="amount"?"der Betrag":k==="hours"?"die Stundenzahl":"der Stundenlohn"}.`}}
     if(id==="products")S.products=rows.map(r=>{const o=S.products[r._oi];return{name:r.name.trim(),price:num(r.price),cost:o?o.cost:0,count:o?o.count:0}});
+    if(id==="food")S.food=rows.map(r=>{const o=S.food[r._oi];return{name:r.name.trim(),price:num(r.price),cost:num(r.cost),count:o?o.count:0}});
     if(id==="fixed")S.fixed=rows.map(r=>({name:r.name.trim(),amount:num(r.amount)}));
     if(id==="staff"){S.staff=rows.map(r=>{const o=S.staff[r._oi],nm=r.name.trim();if(o&&o.name!==nm)S.tasks.forEach(t=>{if(t.who===o.name)t.who=nm});return{name:nm,role:String(r.role||"").trim(),hours:num(r.hours),wage:num(r.wage)}})}
     return""}
@@ -286,17 +290,18 @@ $("#wiz").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName===
 
 /* ---------- Berechnung und Ansichten ---------- */
 function calc(){
-  const brutto=S.products.reduce((a,p)=>a+p.price*p.count,0);
-  const vat=S.vat?brutto-brutto/1.19:0,netto=brutto-vat;
-  const ware=S.products.reduce((a,p)=>a+p.cost*p.count,0);
+  const bD=S.products.reduce((a,p)=>a+p.price*p.count,0),bF=S.food.reduce((a,p)=>a+p.price*p.count,0),brutto=bD+bF;
+  const vat=S.vat?bD-bD/1.19+bF*S.foodVat/(100+S.foodVat):0,netto=brutto-vat;
+  const ware=S.products.reduce((a,p)=>a+p.cost*p.count,0)+S.food.reduce((a,p)=>a+p.cost*p.count,0);
+  const pieces=S.food.reduce((a,p)=>a+p.count,0);
   const staff=S.staff.reduce((a,s)=>a+s.hours*s.wage,0);
   const fixed=S.fixed.reduce((a,f)=>a+f.amount,0);
   const cups=S.products.reduce((a,p)=>a+p.count,0);
   const gewinn=netto-ware-staff-fixed;
   const pfandKasse=(S.pfand.out-S.pfand.back)*S.pfand.amount;
-  const avgDb=cups?(netto-ware)/cups:0;
+  const items=cups+pieces,avgDb=items?(netto-ware)/items:0;
   const breakEven=avgDb>0?Math.ceil((staff+fixed)/avgDb):null;
-  return{brutto,vat,netto,ware,staff,fixed,cups,gewinn,pfandKasse,soll:S.start+brutto+pfandKasse,avgDb,breakEven}}
+  return{brutto,bD,bF,vat,netto,ware,staff,fixed,cups,pieces,items,gewinn,pfandKasse,soll:S.start+brutto+pfandKasse,avgDb,breakEven}}
 
 function vOpen(){if(!S.setup||!S.open.length||view==="aufgaben")return"";
   return`<div class="card open"><h2>Noch offen (${S.open.length})</h2><p class="note">Diese Angaben fehlen noch. Ohne sie stimmt die Auswertung nicht ganz.</p><div class="chips">${S.open.map(id=>`<button class="btn" data-fill="${id}">${esc(QL(id))} eintragen</button>`).join("")}</div></div>`}
@@ -311,7 +316,11 @@ function vVerkauf(){
     h+=`</div><div>`}
   else{h+=`<p class="note">Tippe bei jedem Verkauf auf das Getränk. Mit − nimmst du einen Fehlklick zurück.</p><div class="tiles">`;
     S.products.forEach((p,i)=>h+=`<div class="tile" role="button" tabindex="0" data-add="${i}"><button class="minus" data-sub="${i}" aria-label="Einen weniger">−</button><div class="nm">${esc(p.name)}</div><div class="pr">${eur(p.price)} · ${lit(p.count*S.size)}</div><div class="ct">${fc(p.count)}</div></div>`)}
-  h+=`</div><div class="card" style="margin-top:12px"><h2>Pfandtassen (${eur(S.pfand.amount)})</h2><div class="pf">
+  h+=`</div>`;
+  if(S.food.length){h+=`<h2 style="margin:18px 2px 8px">Essen</h2><div class="tiles">`;
+    S.food.forEach((p,i)=>h+=`<div class="tile" role="button" tabindex="0" data-fadd="${i}"><button class="minus" data-fsub="${i}" aria-label="Eins weniger">−</button><div class="nm">${esc(p.name)}</div><div class="pr">${eur(p.price)}</div><div class="ct">${fc(p.count)}</div></div>`);
+    h+=`</div>`}
+  h+=`<div class="card" style="margin-top:12px"><h2>Pfandtassen (${eur(S.pfand.amount)})</h2><div class="pf">
    <div class="cnt"><span>Ausgegeben</span><div><button class="sm" data-pf="out:-1" aria-label="weniger">−</button><b>${S.pfand.out}</b><button class="sm" data-pf="out:1" aria-label="mehr">+</button></div></div>
    <div class="cnt"><span>Zurück</span><div><button class="sm" data-pf="back:-1" aria-label="weniger">−</button><b>${S.pfand.back}</b><button class="sm" data-pf="back:1" aria-label="mehr">+</button></div></div></div>
    <p class="note" style="margin-top:10px">Pfand in der Kasse: <b>${eur(calc().pfandKasse)}</b>. Pfand ist kein Umsatz.</p></div>`;
@@ -324,12 +333,17 @@ function vKosten(){
   if(!S.products.length)h+=`<p class="note">Noch keine Getränke angelegt.</p>`;
   S.products.forEach((p,i)=>h+=`<div class="ed p"><div class="full"><label class="l">Getränk</label><input data-k="products.${i}.name" value="${esc(p.name)}"></div><div><label class="l">Preis €/Becher</label><input inputmode="decimal" data-k="products.${i}.price" value="${p.price.toFixed(2).replace(".",",")}"></div><div><label class="l">Einkauf €/${L?"Liter":"Becher"}</label><input inputmode="decimal" data-k="products.${i}.cost" value="${(L?r2(p.cost/S.size):r2(p.cost)).toFixed(2).replace(".",",")}"></div><button class="x" data-del="products.${i}" aria-label="Löschen">×</button></div>`);
   h+=`<div class="acts"><button class="btn" data-addrow="products">+ Getränk</button></div><p class="note">${L?`Einkauf pro Liter wird automatisch auf den Becher (${lit(S.size)}) umgerechnet.`:`Einkauf pro Becher (${lit(S.size)}) = Wein/Punsch, Gewürze und ggf. Schuss.`}</p></div>`;
+  h+=`<div class="card"><h2>Essen: Preis und Einkauf pro Stück</h2>`;
+  if(!S.food.length)h+=`<p class="note">Kein Essen angelegt.</p>`;
+  S.food.forEach((p,i)=>h+=`<div class="ed p"><div class="full"><label class="l">Speise</label><input data-k="food.${i}.name" value="${esc(p.name)}"></div><div><label class="l">Preis €/Stück</label><input inputmode="decimal" data-k="food.${i}.price" value="${p.price.toFixed(2).replace(".",",")}"></div><div><label class="l">Einkauf €/Stück</label><input inputmode="decimal" data-k="food.${i}.cost" value="${r2(p.cost).toFixed(2).replace(".",",")}"></div><button class="x" data-del="food.${i}" aria-label="Löschen">×</button></div>`);
+  h+=`<div class="acts"><button class="btn" data-addrow="food">+ Speise</button></div></div>`;
   h+=`<div class="card"><h2>Fixkosten für den Tag</h2>`;
   if(!S.fixed.length)h+=`<p class="note">Keine Fixkosten eingetragen.</p>`;
   S.fixed.forEach((f,i)=>h+=`<div class="ed f"><div class="full"><label class="l">Posten</label><input data-k="fixed.${i}.name" value="${esc(f.name)}"></div><div><label class="l">Betrag €</label><input inputmode="decimal" data-k="fixed.${i}.amount" value="${fmt(f.amount)}"></div><button class="x" data-del="fixed.${i}" aria-label="Löschen">×</button></div>`);
   h+=`<div class="acts"><button class="btn" data-addrow="fixed">+ Posten</button></div><div class="row tot"><span>Summe Fixkosten</span><span>${eur(c.fixed)}</span></div></div>`;
   h+=`<div class="card"><h2>Kasse & Steuer</h2><div class="ed p"><div><label class="l">Wechselgeld zu Beginn €</label><input inputmode="decimal" data-k="start" value="${fmt(S.start)}"></div><div><label class="l">Pfand pro Tasse €</label><input inputmode="decimal" data-k="pfand.amount" value="${fmt(S.pfand.amount)}"></div><span></span></div>
-   <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" data-vat style="width:22px;height:22px" ${S.vat?"checked":""}> 19 % MwSt. vom Umsatz abziehen</label></div>`;
+   <label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" data-vat style="width:22px;height:22px" ${S.vat?"checked":""}> MwSt. vom Umsatz abziehen (Getränke 19 %)</label>
+   ${S.vat?`<div style="margin-top:12px"><label class="l" for="fvat">MwSt. auf Essen</label><select id="fvat" data-fvat><option value="7" ${S.foodVat==7?"selected":""}>7 % – zum Mitnehmen</option><option value="19" ${S.foodVat==19?"selected":""}>19 % – Verzehr vor Ort (Tische)</option></select></div>`:""}</div>`;
   return h}
 
 function vTeam(){
@@ -355,10 +369,10 @@ function vAufgaben(){
   return h}
 
 function vAuswertung(){
-  const c=calc(),mx=Math.max(1,...S.products.map(p=>p.price*p.count));
+  const c=calc(),all=[...S.products,...S.food],mx=Math.max(1,...all.map(p=>p.price*p.count));
   let h=`<div class="card"><h2>Gewinn heute</h2>
    <div class="row"><span>Umsatz (brutto)</span><span>${eur(c.brutto)}</span></div>
-   ${S.vat?`<div class="row"><span>− MwSt. 19 %</span><span>${eur(c.vat)}</span></div><div class="row"><span>Umsatz netto</span><span>${eur(c.netto)}</span></div>`:""}
+   ${S.vat?`<div class="row"><span>− MwSt.</span><span>${eur(c.vat)}</span></div><div class="row"><span>Umsatz netto</span><span>${eur(c.netto)}</span></div>`:""}
    <div class="row"><span>− Wareneinsatz</span><span>${eur(c.ware)}</span></div>
    <div class="row"><span>− Personal</span><span>${eur(c.staff)}</span></div>
    <div class="row"><span>− Fixkosten</span><span>${eur(c.fixed)}</span></div>
@@ -366,12 +380,16 @@ function vAuswertung(){
   if(S.products.length)h+=`<div class="card"><h2>Pro Getränk</h2>${
     S.products.map(p=>{const net=S.vat?p.price/1.19:p.price;return`<div class="pg"><b>${esc(p.name)}</b><dl><div><dt>Stück</dt><dd>${fc(p.count)}</dd></div><div><dt>Liter</dt><dd>${lit(p.count*S.size)}</dd></div><div><dt>Umsatz</dt><dd>${eur(p.price*p.count)}</dd></div><div><dt>Gew./Stk.*</dt><dd>${eur(net-p.cost)}</dd></div></dl></div>`}).join("")
    }<p class="note">* Preis${S.vat?" ohne MwSt.":""} minus Einkauf, vor Personal- und Fixkosten.</p>
-   <div class="bars">${S.products.map(p=>`<div class="b"><div><span>${esc(p.name)}</span><span>${eur(p.price*p.count)}</span></div><i style="width:${p.price*p.count/mx*100}%"></i></div>`).join("")}</div></div>`;
+   </div>`;
+  if(S.food.length)h+=`<div class="card"><h2>Pro Speise</h2>${
+    S.food.map(p=>{const net=S.vat?p.price/(1+S.foodVat/100):p.price;return`<div class="pg"><b>${esc(p.name)}</b><dl><div><dt>Stück</dt><dd>${fc(p.count)}</dd></div><div><dt>Umsatz</dt><dd>${eur(p.price*p.count)}</dd></div><div><dt>Gew./Stk.*</dt><dd>${eur(net-p.cost)}</dd></div></dl></div>`}).join("")}
+   <p class="note">* Preis${S.vat?" ohne MwSt.":""} minus Einkauf, vor Personal- und Fixkosten.</p></div>`;
+  if(all.length)h+=`<div class="card"><h2>Umsatz nach Produkt</h2><div class="bars">${all.map(p=>`<div class="b"><div><span>${esc(p.name)}</span><span>${eur(p.price*p.count)}</span></div><i style="width:${p.price*p.count/mx*100}%"></i></div>`).join("")}</div></div>`;
   h+=`<div class="card"><h2>Kennzahlen</h2>
-   <div class="row"><span>Verkaufte Menge</span><span>${lit(c.cups*S.size)}</span></div>
-   <div class="row"><span>Gewinn pro Liter (alles eingerechnet)</span><span>${c.cups?eur(c.gewinn/(c.cups*S.size)):"–"}</span></div>
-   <div class="row"><span>Gewinn pro Getränk (alles eingerechnet)</span><span>${c.cups?eur(c.gewinn/c.cups):"–"}</span></div>
-   <div class="row"><span>Kostendeckung ab</span><span>${c.breakEven!=null?c.breakEven+" Getränken":"–"}</span></div>
+   <div class="row"><span>Verkaufte Getränke</span><span>${lit(c.cups*S.size)} · ${fc(c.cups)} Becher</span></div>
+   ${S.food.length?`<div class="row"><span>Verkauftes Essen</span><span>${fc(c.pieces)} Stück</span></div><div class="row"><span>Umsatz Getränke / Essen</span><span>${eur(c.bD)} / ${eur(c.bF)}</span></div>`:`<div class="row"><span>Gewinn pro Liter (alles eingerechnet)</span><span>${c.cups?eur(c.gewinn/(c.cups*S.size)):"–"}</span></div>`}
+   <div class="row"><span>Gewinn pro Verkauf (alles eingerechnet)</span><span>${c.items?eur(c.gewinn/c.items):"–"}</span></div>
+   <div class="row"><span>Kostendeckung ab</span><span>${c.breakEven!=null?c.breakEven+" Verkäufen":"–"}</span></div>
    <div class="row"><span>Pfand in der Kasse</span><span>${eur(c.pfandKasse)}</span></div>
    <div class="row tot"><span>Kassensoll</span><span>${eur(c.soll)}</span></div>
    <p class="note">Kassensoll = Wechselgeld + Umsatz + einbehaltenes Pfand. Damit vergleichst du beim Kassensturz.</p></div>
@@ -385,7 +403,7 @@ function vAuswertung(){
 
 function render(){
   const c=calc();
-  $("#kU").textContent=eur(c.brutto);$("#kG").textContent=eur(c.gewinn);$("#kB").textContent=fc(c.cups);
+  $("#kU").textContent=eur(c.brutto);$("#kG").textContent=eur(c.gewinn);$("#kB").textContent=fc(c.items);
   const sv=$("#saved");sv.textContent=okSave?"✓ Gespeichert":"⚠ Nicht gespeichert";sv.title=okSave?"Automatisch auf diesem Gerät gespeichert":"Speichern im Browser nicht möglich (z. B. privater Modus). Bitte unter Auswertung eine Sicherung herunterladen.";
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
   const y=scrollY;
@@ -396,7 +414,7 @@ function sz(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
 function navEnd(){const nv=$("nav");$("#navw").classList.toggle("end",nv.scrollLeft+nv.clientWidth>=nv.scrollWidth-4)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));okSave=true}catch(e){okSave=false}}
 function setPath(path,val){const k=path.split(".");let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=val}
-function openOf(k){if(/^products\.\d+\.cost$/.test(k))return"cost";if(/^products\./.test(k))return"products";if(/^fixed\./.test(k))return"fixed";if(/^staff\./.test(k))return"staff";if(k==="start")return"start";if(k==="pfand.amount")return"pfand";return null}
+function openOf(k){if(/^products\.\d+\.cost$/.test(k))return"cost";if(/^products\./.test(k))return"products";if(/^food\./.test(k))return"food";if(/^fixed\./.test(k))return"fixed";if(/^staff\./.test(k))return"staff";if(k==="start")return"start";if(k==="pfand.amount")return"pfand";return null}
 
 const app=$("#app");
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;ask=null;msg="";try{history.replaceState(null,"","#"+view)}catch(_){}render();scrollTo(0,0)});
@@ -404,6 +422,10 @@ $("nav").addEventListener("scroll",navEnd,{passive:true});addEventListener("resi
 app.addEventListener("click",e=>{
   const sub=e.target.closest("[data-sub]");
   if(sub){const p=S.products[+sub.dataset.sub];p.count=Math.max(0,Math.round(p.count)-1);save();render();return}
+  const fs=e.target.closest("[data-fsub]");
+  if(fs){const p=S.food[+fs.dataset.fsub];p.count=Math.max(0,p.count-1);save();render();return}
+  const fa=e.target.closest("[data-fadd]");
+  if(fa){const i=+fa.dataset.fadd;S.food[i].count++;save();render();const t=app.querySelector(`[data-fadd="${i}"]`);if(t)t.classList.add("flash");return}
   const add=e.target.closest("[data-add]");
   if(add){const i=+add.dataset.add;S.products[i].count=Math.round(S.products[i].count)+1;save();render();const t=app.querySelector(`[data-add="${i}"]`);if(t)t.classList.add("flash");return}
   const b=e.target.closest("button");if(!b)return;
@@ -411,12 +433,12 @@ app.addEventListener("click",e=>{
   else if(b.dataset.mode){S.mode=b.dataset.mode;clearOpen("mode");save();render()}
   else if(b.dataset.pf){const[k,d]=b.dataset.pf.split(":");S.pfand[k]=Math.max(0,S.pfand[k]+ +d);save();render()}
   else if(b.dataset.del){const[k,i]=b.dataset.del.split(".");S[k].splice(+i,1);save();render()}
-  else if(b.dataset.addrow){const k=b.dataset.addrow;S[k].push(k==="products"?{name:"Neues Getränk",price:4,cost:0,count:0}:k==="fixed"?{name:"Neuer Posten",amount:0}:{name:"Neu",role:"",hours:0,wage:0});save();render()}
+  else if(b.dataset.addrow){const k=b.dataset.addrow;S[k].push(k==="products"?{name:"Neues Getränk",price:4,cost:0,count:0}:k==="food"?{name:"Neue Speise",price:3,cost:0,count:0}:k==="fixed"?{name:"Neuer Posten",amount:0}:{name:"Neu",role:"",hours:0,wage:0});save();render()}
   else if(b.dataset.tdel){S.tasks.splice(+b.dataset.tdel,1);save();render()}
   else if(b.id==="addTask"){const v=$("#newTask").value.trim();if(v){S.tasks.push({p:$("#newPh").value,t:v,who:$("#newWho").value.trim(),done:false});save();render()}}
   else if(b.id==="zero"||b.id==="wipe"){ask=b.id;render()}
   else if(b.id==="cancel"){ask=null;render()}
-  else if(b.id==="zeroY"){S.products.forEach(p=>p.count=0);S.pfand.out=0;S.pfand.back=0;S.tasks.forEach(t=>t.done=false);ask=null;save();render()}
+  else if(b.id==="zeroY"){S.products.forEach(p=>p.count=0);S.food.forEach(p=>p.count=0);S.pfand.out=0;S.pfand.back=0;S.tasks.forEach(t=>t.done=false);ask=null;save();render()}
   else if(b.id==="wipeY"){S=empty();ask=null;msg="";try{localStorage.removeItem(KEY)}catch(_){}view="verkauf";render();openWiz()}
   else if(b.id==="rewiz")openWiz();
   else if(b.id==="exp"){try{const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`gluehweinstand-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);msg="Sicherung heruntergeladen."}catch(_){msg="Download nicht möglich."}render()}
@@ -424,7 +446,7 @@ app.addEventListener("click",e=>{
 $("#imp").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=()=>{try{const x=JSON.parse(rd.result);if(!x||!Array.isArray(x.products))throw 0;S=Object.assign(empty(),x);S.pfand=Object.assign(empty().pfand,x.pfand||{});S.setup=true;save();msg="Sicherung geladen."}catch(_){msg="Diese Datei ist keine gültige Sicherung."}e.target.value="";render()};rd.readAsText(f)});
 app.addEventListener("input",e=>{if(e.target.matches("textarea.tt"))sz(e.target)});
-app.addEventListener("keydown",e=>{const t=e.target.closest("[data-add]");if(t&&(e.key==="Enter"||e.key===" ")&&e.target===t){e.preventDefault();t.click()}});
+app.addEventListener("keydown",e=>{const t=e.target.closest("[data-add],[data-fadd]");if(t&&(e.key==="Enter"||e.key===" ")&&e.target===t){e.preventDefault();t.click()}});
 app.addEventListener("change",e=>{const el=e.target;
   if(el.dataset.lit){S.products[+el.dataset.lit].count=Math.max(0,n(el.value))/S.size;save();render();return}
   if(el.hasAttribute("data-unit")){S.unit=el.value;clearOpen("unit");save();render();return}
@@ -434,6 +456,7 @@ app.addEventListener("change",e=>{const el=e.target;
   else if(el.dataset.done){S.tasks[+el.dataset.done].done=el.checked;save();render()}
   else if(el.dataset.who){S.tasks[+el.dataset.who].who=el.value.trim();save();render()}
   else if(el.dataset.tt){const v=el.value.trim();if(v)S.tasks[+el.dataset.tt].t=v;save();render()}
+  else if(el.hasAttribute("data-fvat")){S.foodVat=+el.value;save();render()}
   else if(el.hasAttribute("data-vat")){S.vat=el.checked;clearOpen("vat");save();render()}});
 
 save();render();
