@@ -155,11 +155,11 @@ const TASKS=()=>[
   ["Während","Glühwein-Nachschub rechtzeitig nachfüllen"],["Während","Verkäufe im Tracker antippen"],["Während","Pausen absprechen"],
   ["Abschluss","Kasse zählen und mit Kassensoll vergleichen"],["Abschluss","Tassen zählen (Endbestand)"],["Abschluss","Restmenge Glühwein notieren"],
   ["Abschluss","Geräte reinigen, Stand sichern, Strom aus"]].map(([p,t])=>({p,t,who:"",done:false}));
-const empty=()=>({setup:false,open:[],vat:true,start:0,unit:"liter",size:0.2,mode:"tap",
+const empty=()=>({setup:false,open:[],vat:true,start:0,unit:"liter",size:0.2,mode:"ende",
   products:[],food:[],foodVat:7,pfand:{amount:0,out:0,back:0},fixed:[],staff:[],tasks:TASKS()});
 let S=empty(),view="verkauf",ask=null,W=null,okSave=true,msg="";
 try{const s=localStorage.getItem(KEY);if(s){const x=JSON.parse(s);S=Object.assign(empty(),x);S.pfand=Object.assign(empty().pfand,x.pfand||{})}}catch(e){}
-S.unit="liter";if(!Array.isArray(S.food))S.food=[];
+S.unit="liter";S.mode="ende";S.open=(S.open||[]).filter(x=>x!=="mode");if(!Array.isArray(S.food))S.food=[];
 try{const h=location.hash.slice(1);if(["verkauf","kosten","team","aufgaben","auswertung"].includes(h))view=h}catch(e){}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const eur=v=>(Math.round(v*100)/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
@@ -181,8 +181,7 @@ const Q=[
  {id:"staff",lab:"Team",title:"Wer arbeitet am Stand?",help:"Mit Stunden und Stundenlohn, damit die Personalkosten stimmen. Arbeitest du ohne Lohn, trag 0 ein."},
  {id:"pfand",lab:"Pfand",title:"Wie viel Pfand nimmst du pro Tasse?",help:"Pfand ist kein Umsatz, landet aber in der Kasse – wichtig für den Kassensturz."},
  {id:"start",lab:"Wechselgeld",title:"Wie viel Wechselgeld liegt zu Beginn in der Kasse?",help:"Brauchst du abends für den Kassensturz."},
- {id:"vat",lab:"Mehrwertsteuer",title:"Musst du Mehrwertsteuer abführen?",help:"Dann rechnet der Tracker die Steuer aus dem Umsatz heraus: 19 % bei Getränken, 7 % bei Essen zum Mitnehmen (änderbar unter Kosten). Als Kleinunternehmer meist nicht."},
- {id:"mode",lab:"Erfassung",title:"Wie willst du Verkäufe erfassen?",help:"Kannst du jederzeit im Tab „Verkauf“ umstellen."}];
+ {id:"vat",lab:"Mehrwertsteuer",title:"Musst du Mehrwertsteuer abführen?",help:"Dann rechnet der Tracker die Steuer aus dem Umsatz heraus: 19 % bei Getränken, 7 % bei Essen zum Mitnehmen (änderbar unter Kosten). Als Kleinunternehmer meist nicht."},];
 const QL=id=>(Q.find(q=>q.id===id)||{}).lab||id;
 const LF={
  products:{cls:"ed f",add:"+ Getränk",f:[["name","Getränk","z. B. Glühwein rot",0,1],["price","Preis € pro Becher","4,50",1]]},
@@ -238,7 +237,7 @@ function renderWiz(){
   else if(!q){const open=Q.filter(x=>W.st[x.id]!=="ok");
     body=`<h2 id="wt" tabindex="-1">${open.length?"Fast fertig!":"Alles eingerichtet!"}</h2>${open.length?`<p>Diese Angaben fehlen noch. Du findest sie im Tracker oben als Erinnerung und kannst sie mit einem Tipp nachtragen:</p><ul class="sumlist">${open.map(x=>`<li>${x.lab}</li>`).join("")}</ul>`:`<p>Dein Stand ist startklar. Viel Erfolg beim Verkauf!</p>`}`;
     foot=`<button class="btn pri big" data-wact="finish">Zum Tracker</button><button class="btn" data-wact="back">Zurück</button>`}
-  else{body=wStep(q);const noNext=q.id==="vat"||q.id==="mode"||(q.id==="cost"&&!S.products.length);
+  else{body=wStep(q);const noNext=q.id==="vat"||(q.id==="cost"&&!S.products.length);
     foot=(noNext?"":`<button class="btn pri big" data-wact="next">${W.single?"Speichern":"Weiter"}</button>`)+`<div class="r2"><button class="btn" data-wact="${W.single?"close":"back"}">${W.single?"Abbrechen":"Zurück"}</button><button class="btn" data-wact="skip">Später eintragen</button></div>`}
   const wz=$("#wiz");wz.classList.remove("typing");wz.innerHTML=head+`<div class="wbody">${body}</div><div class="wfoot"><div class="in">${foot}</div></div>`;wz.scrollTop=0;
   const ins=wz.querySelectorAll(".wbody input");ins.forEach((i,k)=>i.enterKeyHint=k<ins.length-1?"next":"done");
@@ -309,9 +308,9 @@ const noProducts=`<div class="card"><h2>Noch keine Getränke</h2><p class="note"
 
 function vVerkauf(){
   const E=S.mode==="ende";
-  let h=`<div class="seg" role="group" aria-label="Erfassung"><button data-mode="tap" aria-pressed="${!E}">Pro Becher antippen</button><button data-mode="ende" aria-pressed="${E}">Liter am Ende eintragen</button></div>`;
+  let h="";
   if(!S.products.length)h+=noProducts+`<div>`;
-  else if(E){h+=`<div class="card"><h2>Verkaufte Liter</h2><p class="note">Trag pro Getränk ein, wie viele Liter weg sind (z. B. Kanister vorher minus Rest). Bechergröße: ${lit(S.size)}.</p>`;
+  else if(E){h+=`<div class="card"><h2>Getränke: verkaufte Liter</h2><p class="note">Trag pro Getränk ein, wie viele Liter weg sind (Kanister vorher minus Rest). Der Tracker rechnet mit ${lit(S.size)} pro Becher.</p>`;
     S.products.forEach((p,i)=>h+=`<div class="ed p"><div class="full" style="font-weight:600">${esc(p.name)} · ${eur(p.price)}</div><div><label class="l">Liter verkauft</label><input inputmode="decimal" data-lit="${i}" value="${p.count?fmt(p.count*S.size):""}" placeholder="0"></div><div style="padding-bottom:10px;font-size:14px;color:var(--mute)">≈ ${fc(p.count)} Becher<br><b style="color:var(--ink)">${eur(p.price*p.count)}</b></div><span></span></div>`);
     h+=`</div><div>`}
   else{h+=`<p class="note">Tippe bei jedem Verkauf auf das Getränk. Mit − nimmst du einen Fehlklick zurück.</p><div class="tiles">`;
@@ -378,8 +377,8 @@ function vAuswertung(){
    <div class="row"><span>− Fixkosten</span><span>${eur(c.fixed)}</span></div>
    <div class="row tot"><span>Gewinn</span><span class="${c.gewinn>=0?"pos":"neg"}">${eur(c.gewinn)}</span></div></div>`;
   if(S.products.length)h+=`<div class="card"><h2>Pro Getränk</h2>${
-    S.products.map(p=>{const net=S.vat?p.price/1.19:p.price;return`<div class="pg"><b>${esc(p.name)}</b><dl><div><dt>Stück</dt><dd>${fc(p.count)}</dd></div><div><dt>Liter</dt><dd>${lit(p.count*S.size)}</dd></div><div><dt>Umsatz</dt><dd>${eur(p.price*p.count)}</dd></div><div><dt>Gew./Stk.*</dt><dd>${eur(net-p.cost)}</dd></div></dl></div>`}).join("")
-   }<p class="note">* Preis${S.vat?" ohne MwSt.":""} minus Einkauf, vor Personal- und Fixkosten.</p>
+    S.products.map(p=>{const net=S.vat?p.price/1.19:p.price;return`<div class="pg"><b>${esc(p.name)}</b><dl><div><dt>Liter</dt><dd>${lit(p.count*S.size)}</dd></div><div><dt>≈ Becher</dt><dd>${fc(p.count)}</dd></div><div><dt>Umsatz</dt><dd>${eur(p.price*p.count)}</dd></div><div><dt>Gew./Liter*</dt><dd>${eur((net-p.cost)/S.size)}</dd></div></dl></div>`}).join("")
+   }<p class="note">* Erlös pro Liter${S.vat?" ohne MwSt.":""} minus Einkauf pro Liter, vor Personal- und Fixkosten.</p>
    </div>`;
   if(S.food.length)h+=`<div class="card"><h2>Pro Speise</h2>${
     S.food.map(p=>{const net=S.vat?p.price/(1+S.foodVat/100):p.price;return`<div class="pg"><b>${esc(p.name)}</b><dl><div><dt>Stück</dt><dd>${fc(p.count)}</dd></div><div><dt>Umsatz</dt><dd>${eur(p.price*p.count)}</dd></div><div><dt>Gew./Stk.*</dt><dd>${eur(net-p.cost)}</dd></div></dl></div>`}).join("")}
